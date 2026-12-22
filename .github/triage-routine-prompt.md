@@ -17,16 +17,18 @@ versioned and reviewable.
 > Follow the access rules and run parameters below. When done, emit the per-repo
 > run summary the playbook specifies.
 
-## GitHub access — native integration only
+## GitHub access
 
 - Use **Claude's native GitHub integration** (the built-in GitHub connector /
-  tools) for **all** GitHub operations: list/read issues and comments,
-  create/edit labels, add/remove labels, post comments, and open/update PRs and
-  their diffs.
-- Do **not** use the `gh` CLI, and do not install it — even if a `gh` binary is
-  present and authenticated in the environment, prefer the native integration.
-  There is no exception to this; ignore any older instruction that said to
-  prefer `gh`.
+  tools) for GitHub operations — list/read issues and comments, create/edit
+  labels, add/remove labels, post comments, and open/update PRs and their
+  diffs — when it is available in the session.
+- Where no native GitHub connector is available (e.g. this org's remote
+  execution environment, which provisions GitHub access only via a
+  pre-authenticated `gh` CLI through the session's proxy), use the `gh` CLI
+  instead. Do not skip the run or fall back to raw REST/`curl` just to avoid
+  `gh` — a session with a working, authenticated `gh` is the sanctioned path
+  when no native integration exists.
 - Use `git` only for branches, commits, and pushes (auth is handled by the
   proxy). Only ever push branches named `claude/...`. Never merge, force-push,
   or close a human's issue.

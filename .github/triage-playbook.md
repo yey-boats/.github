@@ -16,9 +16,12 @@ Steps 0–4 in order. GitHub state (labels, comments, PRs) is the only record.
 ## Access rules (hard)
 - Use **Claude's native GitHub integration** (the built-in GitHub connector /
   tools) for: list/read issues and comments, create/edit labels, add/remove
-  labels, open/update PRs, and fetch diffs.
-- Do **not** use the `gh` CLI, and do not install it — even if a `gh` binary is
-  present and authenticated, use the native integration instead. No exceptions.
+  labels, open/update PRs, and fetch diffs — when one is available in the
+  session.
+- When no native GitHub connector is available, use the **`gh` CLI** instead
+  (pre-authenticated via the session's proxy in this org's remote execution
+  environment). This is a sanctioned fallback, not a workaround — do not skip
+  the run for lack of a native connector when `gh` works.
 - Use `git` only for branches/commits/pushes; auth is handled by the proxy.
 - Only push branches named `claude/...`. Never merge, force-push, or close a
   human's issue.
