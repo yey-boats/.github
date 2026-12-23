@@ -14,14 +14,19 @@ Steps 0–4 in order. GitHub state (labels, comments, PRs) is the only record.
 `local-llm`, `locality`, `.github` (org-github).
 
 ## Access rules (hard)
-- Use **Claude's native GitHub integration** (the built-in GitHub connector /
-  tools) for: list/read issues and comments, create/edit labels, add/remove
-  labels, open/update PRs, and fetch diffs.
-- Do **not** use the `gh` CLI, and do not install it — even if a `gh` binary is
-  present and authenticated, use the native integration instead. No exceptions.
+- Prefer **Claude's native GitHub integration** (the built-in GitHub connector
+  / tools) for: list/read issues and comments, create/edit labels, add/remove
+  labels, open/update PRs, and fetch diffs — when that connector is actually
+  installed and loaded in the session.
+- **Claude Code cloud/remote-execution sessions have no native GitHub
+  connector.** There, use `gh api` (REST only — never `gh`'s GraphQL or
+  porcelain subcommands like `gh pr`/`gh issue`) for every operation above.
+  (Confirmed 2026-12-23: no GitHub MCP connector installed for this org;
+  `gh api` is the sanctioned path until one is — don't install one, don't
+  wait on it, just use `gh api`.)
 - Use `git` only for branches/commits/pushes; auth is handled by the proxy.
 - Only push branches named `claude/...`. Never merge, force-push, or close a
-  human's issue.
+  human's issue — with either access path.
 - Respect each repo's own `CLAUDE.md` / `AGENTS.md`.
 
 ## Labels (the state machine)
