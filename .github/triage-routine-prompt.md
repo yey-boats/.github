@@ -17,19 +17,22 @@ versioned and reviewable.
 > Follow the access rules and run parameters below. When done, emit the per-repo
 > run summary the playbook specifies.
 
-## GitHub access — native integration only
+## GitHub access — gh CLI
 
-- Use **Claude's native GitHub integration** (the built-in GitHub connector /
-  tools) for **all** GitHub operations: list/read issues and comments,
-  create/edit labels, add/remove labels, post comments, and open/update PRs and
-  their diffs.
-- Do **not** use the `gh` CLI, and do not install it — even if a `gh` binary is
-  present and authenticated in the environment, prefer the native integration.
-  There is no exception to this; ignore any older instruction that said to
-  prefer `gh`.
-- Use `git` only for branches, commits, and pushes (auth is handled by the
-  proxy). Only ever push branches named `claude/...`. Never merge, force-push,
-  or close a human's issue.
+- Use the **`gh` CLI** for **all** GitHub operations: list/read issues and
+  comments, create/edit labels, add/remove labels, post comments, and
+  open/update PRs and their diffs (`gh issue list/view/comment/edit`,
+  `gh label create/edit`, `gh pr create/view/diff`; fall back to `gh api` for
+  anything the porcelain commands don't cover, e.g. GraphQL-only operations).
+  Authentication is handled by the run environment's proxy — don't prompt for
+  a token.
+- No native GitHub connector is assumed to be installed for the run
+  environment; do not block a run on one being present. If a native GitHub
+  integration tool happens to be available, it's fine to use it for the same
+  operations, but `gh` is always an acceptable, supported path and must never
+  be treated as forbidden.
+- Use `git` only for branches, commits, and pushes. Only ever push branches
+  named `claude/...`. Never merge, force-push, or close a human's issue.
 
 ## Run parameters
 
