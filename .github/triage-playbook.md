@@ -1,28 +1,62 @@
 # Yey Boats — nightly issue triage & auto-fix playbook
 
-Operating procedure for the scheduled triage routine. Read fully, then execute
-Steps 0–4 in order. GitHub state (labels, comments, PRs) is the only record.
+Operating procedure for the scheduled triage routine. Read fully, then run the
+Preflight and Steps 0–4 in order. GitHub state (labels, comments, PRs) is the only record.
 
 ## Run parameters
 - `IMPLEMENT_CAP` — max implement subagents this run. From env `IMPLEMENT_CAP`,
   default **3**. **`0` = triage-only dry run**: do Steps 0–3, post triage
   labels/comments, and skip ALL implement work (no branches, no PRs).
 
-## Repos (all auto-cloned into the workspace)
-`midl`, `instruments`, `Instruments-manager`, `simulator`, `navigator`
-(renamed from `navigator-tg-bot`), `signalk-yey-connector`, `board-imx95`,
-`local-llm`, `locality`, `.github` (org-github).
+## Repos
+The routine clones these; their owner is `yey-boats`:
+`midl`, `instruments`, `Instruments-manager`, `simulator`, `navigator-tg-bot`,
+`.github` (org-github).
+
+Triage only these. Other `yey-boats` repos are not part of this routine.
 
 ## Access rules (hard)
-- Use **Claude's native GitHub integration** (the built-in GitHub connector /
-  tools) for: list/read issues and comments, create/edit labels, add/remove
-  labels, open/update PRs, and fetch diffs.
-- Do **not** use the `gh` CLI, and do not install it — even if a `gh` binary is
-  present and authenticated, use the native integration instead. No exceptions.
 - Use `git` only for branches/commits/pushes; auth is handled by the proxy.
+- Use `gh api` (**REST only**) for everything else on GitHub. There is no native
+  GitHub connector; do not look for one.
+- GraphQL returns 403. Do not use `gh pr`, `gh issue`, `gh label`, `gh repo` or
+  `gh api graphql`.
+- Do not test access with `gh auth status`; use the Preflight below.
 - Only push branches named `claude/...`. Never merge, force-push, or close a
   human's issue.
 - Respect each repo's own `CLAUDE.md` / `AGENTS.md`.
+
+### REST calls
+`R` is `repos/yey-boats/<repo>`, `N` an issue or PR number. Write multi-line
+text to a file and send it with `-F body=@<file>`.
+
+| Task | Command |
+|---|---|
+| Open issues (the list includes PRs; filter them out) | `gh api --paginate "R/issues?state=open&per_page=100" --jq 'map(select(.pull_request == null))'` |
+| Issue comments | `gh api --paginate R/issues/N/comments` |
+| Linked PRs and references | `gh api --paginate R/issues/N/timeline` |
+| Open PRs | `gh api --paginate "R/pulls?state=open&per_page=100"` |
+| PR diff | `gh api -H "Accept: application/vnd.github.diff" R/pulls/N` |
+| List labels | `gh api --paginate R/labels --jq '.[].name'` |
+| Create a label | `gh api R/labels -f name=<label> -f color=ededed` |
+| Add a label to an issue | `gh api R/issues/N/labels -f "labels[]=<label>"` |
+| Remove a label from an issue | `gh api -X DELETE R/issues/N/labels/<label>` |
+| Comment | `gh api R/issues/N/comments -F body=@<file>` |
+| Default branch | `gh api R --jq .default_branch` |
+| Open a PR (after `git push`) | `gh api R/pulls -f title="<title>" -f head=<branch> -f base=<default branch> -F body=@<file> -F draft=false` (`draft=true` for a draft) |
+
+## Preflight (before Step 0)
+For every repo in "Repos", run
+`gh api "repos/yey-boats/<repo>/issues?per_page=1" --jq length`.
+
+## Blocked runs
+The run is **blocked** when `gh` is missing, a call needed by a step fails
+(for example 401, 403 or 404), or a `git push` is refused.
+- One repo fails: finish the others.
+- All repos fail Preflight: stop.
+- Either way, the **first line** of the final output is
+  `BLOCKED: <repos> — <command> — <exact error>`. Never report a blocked run,
+  in whole or in part, as done or successful. Do not work around the block.
 
 ## Labels (the state machine)
 Ensure these exist in every repo (create if missing):
@@ -40,6 +74,9 @@ open issue ─▶ auto:needs-triage ─triage─▶ IMPLEMENT ─▶ auto:in-pro
 For every repo, create any missing label from the set above (idempotent).
 
 ## Step 1 — Collect actionable issues
+**Skip `navigator-tg-bot` issues with any `platform:*` label.** They belong to the
+weekly KDCube bump routine: no triage, no labels, no comments, no PRs.
+
 For each repo, list open issues. An issue is **actionable** when:
 - it has `auto:needs-triage` **or** no `auto:*` label at all, **AND**
 - it has no open PR already linked to it (`Fixes/Closes #<n>`).
@@ -79,10 +116,8 @@ If `IMPLEMENT_CAP == 0`, ALL IMPLEMENT issues are treated as queued (dry run).
    - `instruments`: `make test`
    - `Instruments-manager`: `npm test` then `npm run check`
    - `simulator`: `pytest` then `ruff check`
-   - `navigator`: `make test`
+   - `navigator-tg-bot`: `make test`
    - `.github`: none (docs only)
-   - any other repo (e.g. `signalk-yey-connector`, `board-imx95`, `local-llm`,
-     `locality`): no entry here yet — follow its own `CLAUDE.md`/`AGENTS.md`
 6. **If tests pass:** push the branch; open a **ready-for-review** PR titled
    `<type>: <summary> (Fixes #<n>)` with body = *Plan* + *What changed* +
    *How tested*, linking `Fixes #<n>`. Swap `auto:in-progress` → `auto:pr-open`.
@@ -131,4 +166,5 @@ EXPLAIN(already delivered) → `auto:already-done`. Do not close the issue.
 
 ## Run summary (final output)
 Emit a concise per-repo tally: triaged, implemented (with PR links), planned,
-needs-info, wontfix, already-done, queued.
+needs-info, wontfix, already-done, queued, skipped (`platform:*`). A blocked run
+starts with the `BLOCKED:` line (see "Blocked runs").
